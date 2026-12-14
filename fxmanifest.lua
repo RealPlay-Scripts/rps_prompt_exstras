@@ -15,7 +15,7 @@ author 'Realplay Scrips'
 
 description 'Extras for Prompt maps (MRPD personal lockers, ...) built on rps_lib'
 
-version     '1.0.0'
+version     '1.0.1'
 
 --[[
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
