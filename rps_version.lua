@@ -3,6 +3,7 @@
 -- (https://rpschat.opslabsystems.cloud/versions) and prints one line on start,
 -- or an UPDATE AVAILABLE banner when a newer version is out. Safe to delete.
 -- Uses fxmanifest `rps_repo` if the folder was renamed.
+-- Preview the banner: `set rps_version_preview true` in the console, then restart the resource.
 
 local URL = 'https://rpschat.opslabsystems.cloud/versions/'
 local W = 74 -- minimum inner width of the banner (grows to fit links)
@@ -97,6 +98,9 @@ CreateThread(function()
         if not ok or type(data) ~= 'table' or not data.version then return end
         if newer(data.version, current) then
             banner(res, current, data)
+        elseif GetConvar('rps_version_preview', 'false') == 'true' then
+            -- preview: `set rps_version_preview true` then restart the resource
+            banner(res, '0.0.0 (preview)', data)
         else
             print(('^2[%s]^0 v%s - up to date'):format(res, clean(current)))
         end
