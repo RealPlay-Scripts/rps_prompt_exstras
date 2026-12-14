@@ -1,7 +1,7 @@
 -- RealPlay Scripts - automatic version check (server side).
 -- Compares this resource's fxmanifest `version` with the latest one on GitHub
 -- (read via https://rpschat.opslabsystems.cloud/versions) and prints a notice
--- in the server console when an update is out. Safe to delete.
+-- one line in the server console on start (up to date / update available). Safe to delete.
 -- Uses fxmanifest `rps_repo` if the folder was renamed.
 
 local URL = 'https://rpschat.opslabsystems.cloud/versions/'
@@ -32,7 +32,9 @@ CreateThread(function()
         end
         local ok, data = pcall(json.decode, body)
         if not ok or type(data) ~= 'table' or not data.version then return end
-        if newer(data.version, current) then
+        if not newer(data.version, current) then
+            print(('^2[%s]^0 v%s - up to date'):format(res, current))
+        else
             print(('^1[%s]^0 Update available: ^1%s^0 -> ^2%s^0'):format(res, current, data.version))
             if data.changelog and data.changelog ~= '' then
                 print(('^3[%s]^0 Latest change: %s'):format(res, data.changelog))
