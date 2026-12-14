@@ -14,7 +14,8 @@
 
 | Inventory | File | Paste into | Images go to |
 |---|---|---|---|
-| tgiann-inventory | `tgiann-inventory.lua` | `items/items.lua` → inside `itemsData = { }` | tgiann's item image folder |
+| tgiann-inventory (current, `data/items.json`) | [`tgiann/`](tgiann/), see [tgiann.md](tgiann.md) | `data/items.json` + `data/metadata.json` | tgiann's item image folder |
+| tgiann-inventory (older, `items.lua`) | `tgiann-inventory.lua` | `items/items.lua` → inside `itemsData = { }` | tgiann's item image folder |
 | ox_inventory (ESX / Qbox) | `ox_inventory.lua` | `data/items.lua` → inside the returned table | `ox_inventory/web/images/` |
 | qb / ps / lj-inventory | `qb-core_shared_items.lua` | `qb-core/shared/items.lua` → inside `QBShared.Items` | the inventory's `html/images/` |
 | ESX with a DB item list | `esx_items.sql` | run it on your database | — |

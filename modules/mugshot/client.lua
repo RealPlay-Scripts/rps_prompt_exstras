@@ -16,11 +16,22 @@ local function awaitServer(name, ...)
     return Citizen.Await(p)
 end
 
+-- canUse() runs every frame in the 3D text loop / canInteract: cache GetPlayerData() briefly.
+local cachedPlayer, cachedPlayerAt = nil, nil
+local function getPlayerDataCached()
+    local now = GetGameTimer()
+    if not cachedPlayerAt or now - cachedPlayerAt > 1000 then
+        cachedPlayer = exports.rps_lib:GetPlayerData()
+        cachedPlayerAt = now
+    end
+    return cachedPlayer
+end
+
 -- Same rule as the locker engine (UI gating only — the server re-checks).
 local function canUse()
     local jobs = C.Jobs
     if not jobs or #jobs == 0 then jobs = Config.Lockers.DefaultJobs end
-    local player = exports.rps_lib:GetPlayerData()
+    local player = getPlayerDataCached()
     local job = player and player.job
     if not job or not job.name then return false end
     local grade = job.grade and tonumber(job.grade.level) or 0

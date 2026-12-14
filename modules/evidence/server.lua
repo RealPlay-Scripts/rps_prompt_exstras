@@ -19,7 +19,7 @@ exports.rps_lib:RegisterServerCallback('rps_prompt_exstras:evidence:openShelf', 
     end
 
     local identifier = exports.rps_lib:GetIdentifier(source)
-    local ok, clientData = LockerInv.Open(source, group, identifier, false)
+    local ok, clientData = LockerInv.Open(source, group, identifier)
     if not ok then return { ok = false, reason = Config.Lockers.Text.failed } end
 
     DebugPrint(('%s opened %s via the evidence locker'):format(GetPlayerName(source), shelf.label))

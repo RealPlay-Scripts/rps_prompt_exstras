@@ -21,6 +21,18 @@ local function awaitServer(name, ...)
     return Citizen.Await(p)
 end
 
+-- Called every frame by the 3D text loops / canInteract: cache the cross-resource
+-- GetPlayerData() result briefly instead of serialising it every frame.
+local cachedPlayer, cachedPlayerAt = nil, nil
+local function getPlayerDataCached()
+    local now = GetGameTimer()
+    if not cachedPlayerAt or now - cachedPlayerAt > 1000 then
+        cachedPlayer = exports.rps_lib:GetPlayerData()
+        cachedPlayerAt = now
+    end
+    return cachedPlayer
+end
+
 -- UI gating only — the server re-checks everything. Global so the armory
 -- quartermaster can reuse it (loc = anything with `jobs` / `minGrade`).
 function LockerCanSee(loc)
@@ -28,7 +40,7 @@ function LockerCanSee(loc)
     if jobs == 'all' then return true end
     if not jobs or #jobs == 0 then jobs = Config.Lockers.DefaultJobs end
 
-    local player = exports.rps_lib:GetPlayerData()
+    local player = getPlayerDataCached()
     local job = player and player.job
     if not job or not job.name then return false end
 

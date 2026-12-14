@@ -55,21 +55,10 @@ local function severityFor(pct)
     return M.Severity[#M.Severity]
 end
 
---- Character date of birth from whichever framework runs (nil if unknown).
+--- Character date of birth via rps_lib (ESX / QBCore / Qbox), nil if unknown.
 local function getDob(source)
-    local ok, dob = pcall(function()
-        if GetResourceState('qbx_core') == 'started' then
-            local p = exports.qbx_core:GetPlayer(source)
-            return p and p.PlayerData.charinfo and p.PlayerData.charinfo.birthdate
-        elseif GetResourceState('qb-core') == 'started' then
-            local p = exports['qb-core']:GetCoreObject().Functions.GetPlayer(source)
-            return p and p.PlayerData.charinfo and p.PlayerData.charinfo.birthdate
-        elseif GetResourceState('es_extended') == 'started' then
-            local x = exports.es_extended:getSharedObject().GetPlayerFromId(source)
-            return x and (x.get('dateofbirth') or x.get('dob'))
-        end
-    end)
-    return ok and dob or nil
+    local data = exports.rps_lib:GetPlayerData(source)
+    return data and data.dob or nil
 end
 
 --- 'YYYY-MM-DD' or 'DD/MM/YYYY' → normalised 'YYYY-MM-DD', age
@@ -336,6 +325,10 @@ local function handleScanComplete(operator, patient)
 
     DebugPrint(('MRI report for %s by %s: %s'):format(report.name, operatorName or '?', report.severity))
 end
+
+AddEventHandler('playerDropped', function()
+    recent[source] = nil
+end)
 
 --- Called from prompt_pillbox_hospital's hooks_server.lua (controls.onScanComplete).
 exports('MriScanComplete', function(operator, patient)

@@ -49,7 +49,7 @@ exports.rps_lib:RegisterServerCallback('rps_prompt_exstras:lockers:open', functi
     local identifier = exports.rps_lib:GetIdentifier(source)
     if not identifier then return { ok = false, reason = Text.failed } end
 
-    local ok, clientData = LockerInv.Open(source, loc.group, identifier, false)
+    local ok, clientData = LockerInv.Open(source, loc.group, identifier)
     if not ok then
         return { ok = false, reason = LockerInv.Name() == 'none' and Text.noInventory or Text.failed }
     end
@@ -76,7 +76,7 @@ RegisterCommand(Config.Lockers.AdminCommand, function(source, args)
         return exports.rps_lib:Notify(source, Text.failed, 'error')
     end
 
-    local ok, clientData = LockerInv.Open(source, group, identifier, true)
+    local ok, clientData = LockerInv.Open(source, group, identifier)
     if not ok then
         return exports.rps_lib:Notify(source, Text.failed, 'error')
     end

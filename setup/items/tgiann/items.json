@@ -1,0 +1,25 @@
+{
+  "records": {
+    "mri_scan": {
+      "label": "MRI Film",
+      "description": "MRI report from Pillbox Hill Medical Center",
+      "kind": "item",
+      "weight": 100,
+      "image": "mri_scan.png",
+      "useable": true,
+      "shouldClose": true,
+      "unique": true
+    },
+    "mugshot_photo": {
+      "label": "Mugshot Photo",
+      "description": "LSPD booking photo",
+      "kind": "item",
+      "weight": 50,
+      "image": "mugshot_photo.png",
+      "useable": true,
+      "shouldClose": true,
+      "unique": true
+    }
+  },
+  "version": 1
+}

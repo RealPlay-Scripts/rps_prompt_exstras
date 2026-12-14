@@ -33,9 +33,8 @@ Config.Lockers.Mrpd = {
 -- '3dtext' = rps_lib DrawText3D + [E] key
 Config.Lockers.Interaction = 'target'
 
--- 'auto' uses rps_lib's detected inventory (plus qs-inventory, which rps_lib does not detect).
--- Force one of: 'ox_inventory' | 'tgiann-inventory' | 'qb-inventory' | 'ps-inventory' | 'lj-inventory' | 'qs-inventory'
-Config.Lockers.Inventory = 'tgiann-inventory'
+-- Framework, inventory and target all come from rps_lib — set them in
+-- rps_lib's own config.lua (Config.Framework / Config.Inventory / Config.Target).
 
 -- Jobs allowed when a location has `jobs = {}` (same idea as MRPD's DefaultJobs).
 -- `jobs = 'all'` on a location opens it to every player.

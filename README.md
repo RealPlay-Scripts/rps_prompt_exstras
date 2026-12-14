@@ -13,7 +13,7 @@ Each player gets their **own** stash per locker group:
 All 10 change lockers open the same personal locker, so it doesn't matter which door a player uses.
 
 - **Framework / notify / target**: handled by `rps_lib` (ox_target, qb-target, tgiann-target, or 3D text + E).
-- **Inventory**: ox_inventory, tgiann-inventory, qb-inventory (legacy and v2), ps-inventory, lj-inventory, qs-inventory.
+- **Inventory**: whatever **rps_lib** supports (ox_inventory, tgiann-inventory, qb / ps / lj-inventory). All modules use rps_lib for framework, inventory, stashes, items and target, with no bridges of their own. **Requires rps_lib 3.4.0 or newer** for its stash API. Set the framework, inventory and target in rps_lib's own `config.lua`.
 - **Animation**: uses MRPD's own locker clips and twins (`prompt@mrpd@prop` / `prompt@mrpd@ped`). The door opens, loops while the inventory is open, and closes when the inventory closes. If those assets aren't streamed, a base-game animation plays instead.
 - **Access**: `Config.Lockers.DefaultJobs` (police/lspd/bcso/sasp). You can override `jobs`, `minGrade` or `'all'` per location. The server re-checks job and distance on every open.
 
@@ -95,7 +95,8 @@ Config: `modules/armory/config.lua`. Turn it on or off with `Config.Modules.armo
 - **2 storages**: MRPD gun locker `armory_gunlocker_1` opens **Armory - Weapons** and `armory_gunlocker_2` opens **Armory - Equipment**. These are **shared** job stashes, so everyone with access sees the same items. They run on the locker engine, so in `mrpd` mode MRPD's own Gun Locker target and animation trigger them, with the same `OpenDelay`.
 - **Quartermaster ped**: target **Collect Loadout**. The ped compares `Config.Armory.Loadout` with your inventory and gives you only what you're missing. Those items are **taken out of the armory storages**, never created, and weapon serials and other metadata are kept. Anything the storages don't have is listed back to you as out of stock.
 - Items can be grade-locked with `minGrade`. Each player has a 30 s cooldown, and job and distance are checked on the server.
-- Loadout transfers need **ox_inventory** or **tgiann-inventory** (both accept stash names in `GetSlotsWithItem` / `RemoveItem` / `AddItem`).
+- **rps_lib everywhere:** framework, jobs, notifications and target go through `rps_lib`, and so does the player side of every loadout item (`CanCarryItem`, `AddItem`, `GetItemCount`).
+- **Taking items out of the armory storages** uses rps_lib's stash API (`GetStashItems`, `RemoveStashItem`, `AddStashItem`). It works wherever `rps_lib:HasStashSupport()` is true (ox_inventory and tgiann-inventory). Each move is checked by counting what actually arrived, and anything the player couldn't take goes back into the storage. On other inventories the storages still open, but the quartermaster says loadouts aren't supported.
 - **Place the ped:** stand where it should be, run `/armorypos`, and paste the printed `coords = vec4(...)` into `Config.Armory.Quartermaster.coords`.
 - Item names in `Config.Armory.Loadout` are examples. Change them to match your inventory's item list.
 

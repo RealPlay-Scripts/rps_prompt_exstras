@@ -61,6 +61,10 @@ exports.rps_lib:RegisterServerCallback('rps_prompt_exstras:armory:loadout', func
         return { error = Text.tooFar }
     end
 
+    if not LockerInv.CanTakeFromStash() then
+        return { error = Text.unsupported }
+    end
+
     local now = os.time()
     local last = lastRequest[source]
     if last and now - last < Q.cooldown then

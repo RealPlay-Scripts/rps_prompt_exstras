@@ -8,7 +8,10 @@
       and hands you whatever you're missing, TAKEN FROM the armory storages
       (no items are created). Out-of-stock items are listed back to you.
 
-    Loadout transfers need ox_inventory or tgiann-inventory.
+    Framework, jobs, notifications, target and the PLAYER side of every item
+    move go through rps_lib (ESX / QBCore / Qbox, every inventory it supports).
+    Taking items OUT of the armory storages needs a stash API rps_lib doesn't
+    have: supported on ox_inventory, tgiann-inventory and qb-inventory v2.
 ]]
 
 if not Config.Modules.armory then return end
@@ -80,6 +83,7 @@ Config.Armory.Text = {
     cooldown   = 'Come back in %d seconds.',
     noAccess   = 'The quartermaster won\'t serve you.',
     tooFar     = 'You are too far from the quartermaster.',
+    unsupported = 'The quartermaster is unavailable (this inventory does not support armory loadouts).',
 }
 
 -- ─── Register the storages with the locker engine ────────────────────────────

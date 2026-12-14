@@ -1,155 +1,122 @@
 --[[
-    Server stash bridge. rps_lib has no stash abstraction (see rps_stashcreator),
-    so this talks to each inventory directly.
+    Stash layer for the locker engine (personal lockers, armory, evidence).
+    Everything goes through rps_lib — no inventory-specific code here; the
+    active inventory is whatever rps_lib detects (its Config.Inventory).
 
-    Open() either opens the stash server-side (ox_inventory, qb-inventory v2)
-    and returns nil, or returns a table the client uses to open it.
+      RegisterStash / ForceOpenStash / GetStashItems / RemoveStashItem /
+      AddStashItem / HasStashSupport   (server, rps_lib >= 3.4)
+      OpenStash                        (client, see client/inventory.lua)
+      CanCarryItem / AddItem / GetItemCount  (player side)
+
+    rps_lib stashes are shared, so a PERSONAL locker is its own stash per
+    character: rps_locker_<group>_<identifier>, registered on first open.
 ]]
 
 if not LockerEngineEnabled() then return end
 
 LockerInv = {}
 
-local inventoryName
-local registered = {}   -- [stashId] = true (tgiann / qs registration cache)
-
-local function isQbV2()
-    local version = GetResourceMetadata('qb-inventory', 'version', 0) or '0'
-    return (tonumber(version:match('^(%d+)')) or 0) >= 2
-end
+local registered = {}   -- [stashId] = true
 
 function LockerInv.Name()
-    if inventoryName then return inventoryName end
-
-    local forced = Config.Lockers.Inventory
-    if forced and forced ~= 'auto' then
-        inventoryName = forced
-    elseif GetResourceState('qs-inventory') == 'started' then
-        inventoryName = 'qs-inventory'
-    else
-        inventoryName = exports.rps_lib:GetInventoryName()
-    end
-
-    print(('^5[rps_prompt_exstras]^7 lockers using inventory: ^3%s^7'):format(inventoryName))
-    return inventoryName
+    return exports.rps_lib:GetInventoryName()
 end
 
 local function sanitize(identifier)
     return (tostring(identifier):gsub('[^%w_]', '_'))
 end
 
---- Shared groups (armory storages) have one stash for everyone.
---- ox_inventory personal groups get ONE stash registered with owner = true
---- (it instances it per player itself); everything else gets one id per player.
+--- Shared groups (armory / evidence) are one stash for everyone; personal
+--- groups get one stash per character.
 function LockerInv.StashId(group, identifier)
     local data = Config.Lockers.Groups[group]
-    if (data and data.shared) or LockerInv.Name() == 'ox_inventory' then
+    if data and data.shared then
         return 'rps_locker_' .. group
     end
     return ('rps_locker_%s_%s'):format(group, sanitize(identifier))
 end
 
---- Called once on start (ox_inventory needs every group registered up front).
+local function ensureRegistered(stashId, data)
+    if registered[stashId] then return true end
+    if exports.rps_lib:RegisterStash(stashId, data.label, data.slots, data.weight) then
+        registered[stashId] = true
+        return true
+    end
+    return false
+end
+
+--- Called once on start: registers the shared stashes up front.
 function LockerInv.Init()
-    if LockerInv.Name() ~= 'ox_inventory' then return end
-
+    print(('^5[rps_prompt_exstras]^7 lockers using inventory (via rps_lib): ^3%s^7'):format(LockerInv.Name()))
     for group, data in pairs(Config.Lockers.Groups) do
-        local owner = (not data.shared) or nil   -- true = per player, nil = shared
-        exports.ox_inventory:RegisterStash('rps_locker_' .. group, data.label, data.slots, data.weight, owner)
+        if data.shared then ensureRegistered(LockerInv.StashId(group), data) end
     end
 end
 
-local function ensureRegistered(source, inv, stashId, data)
-    if inv == 'tgiann-inventory' then
-        if not registered[stashId] then
-            exports['tgiann-inventory']:RegisterStash(stashId, data.label, data.slots, data.weight)
-            registered[stashId] = true
-        end
-    elseif inv == 'qs-inventory' then
-        -- qs registers per opening player
-        exports['qs-inventory']:RegisterStash(source, stashId, data.slots, data.weight)
-    end
-end
-
---- Opens `group` stash owned by `ownerIdentifier` for `source`.
---- ownerIdentifier ~= source's own identifier only for admin inspection.
-function LockerInv.Open(source, group, ownerIdentifier, isInspect)
-    local inv = LockerInv.Name()
+--- Opens `group`'s stash of `ownerIdentifier` for `source` (ownerIdentifier ~=
+--- the player's own only for admin inspection of a personal locker).
+--- Returns ok, clientData — clientData is set when the client still has to
+--- open it itself (inventories without a server-side open in rps_lib).
+function LockerInv.Open(source, group, ownerIdentifier)
     local data = Config.Lockers.Groups[group]
-    if not data then return false end
+    if not data or LockerInv.Name() == 'none' then return false end
 
     local stashId = LockerInv.StashId(group, ownerIdentifier)
+    if not ensureRegistered(stashId, data) then return false end
 
-    if inv == 'ox_inventory' then
-        local payload = (isInspect and not data.shared) and { id = stashId, owner = ownerIdentifier } or stashId
-        local opened = exports.ox_inventory:forceOpenInventory(source, 'stash', payload)
-        return opened ~= nil, nil
-    end
-
-    if inv == 'qb-inventory' and isQbV2() then
-        exports['qb-inventory']:OpenInventory(source, stashId, {
-            label = data.label, maxweight = data.weight, slots = data.slots,
-        })
+    if exports.rps_lib:ForceOpenStash(source, stashId, data.label, data.slots, data.weight) then
         return true, nil
     end
-
-    if inv == 'tgiann-inventory' or inv == 'qs-inventory'
-        or inv == 'qb-inventory' or inv == 'ps-inventory' or inv == 'lj-inventory' then
-        ensureRegistered(source, inv, stashId, data)
-        return true, {
-            inventory = inv,
-            id        = stashId,
-            label     = data.label,
-            slots     = data.slots,
-            weight    = data.weight,
-        }
-    end
-
-    return false, nil
+    return true, { id = stashId, slots = data.slots, weight = data.weight }
 end
 
---- Moves up to `wanted` of `item` from a (shared) group stash into `source`'s
---- inventory, slot by slot so per-item metadata (weapon serials, ammo,
---- durability) is kept. Returns the amount actually moved.
---- Supported: ox_inventory, tgiann-inventory (both accept a stash name as the
---- inventory argument). Other inventories return 0.
+-- ─── armory loadout: move items from a shared stash to a player ─────────────
+
+--- True when rps_lib can read/edit stash contents on this inventory.
+function LockerInv.CanTakeFromStash()
+    return exports.rps_lib:HasStashSupport() == true
+end
+
+--- Moves up to `wanted` of `item` from `group`'s (shared) stash into
+--- `source`'s inventory, slot by slot so per-item metadata (weapon serials,
+--- ammo, durability) is kept. Returns the amount actually moved.
+--- Verified by the player's item count (rps_lib's qb-family AddItem always
+--- reports success); whatever didn't arrive goes back into the stash.
 local warnedUnsupported = false
 function LockerInv.TakeFromStash(group, source, item, wanted)
-    local inv = LockerInv.Name()
+    if not LockerInv.CanTakeFromStash() then
+        if not warnedUnsupported then
+            warnedUnsupported = true
+            print(('^3[rps_prompt_exstras]^7 armory loadout: rps_lib has no stash item support for %s'):format(LockerInv.Name()))
+        end
+        return 0
+    end
+
     local stashId = LockerInv.StashId(group)
+    ensureRegistered(stashId, Config.Lockers.Groups[group])
+    local wantedName = item:lower()
     local moved = 0
 
-    if inv == 'ox_inventory' then
-        local ox = exports.ox_inventory
-        for _, slot in pairs(ox:GetSlotsWithItem(stashId, item) or {}) do
-            if moved >= wanted then break end
-            local take = math.min(slot.count or 0, wanted - moved)
-            if take > 0 and ox:CanCarryItem(source, item, take, slot.metadata) then
-                if ox:RemoveItem(stashId, item, take, slot.metadata, slot.slot) then
-                    ox:AddItem(source, item, take, slot.metadata)
-                    moved = moved + take
+    for _, s in ipairs(exports.rps_lib:GetStashItems(stashId) or {}) do
+        if moved >= wanted then break end
+
+        if s.name and s.name:lower() == wantedName and (s.count or 0) > 0 then
+            local take = math.min(s.count, wanted - moved)
+
+            if exports.rps_lib:CanCarryItem(source, item, take)
+                and exports.rps_lib:RemoveStashItem(stashId, s.name, take, s.slot) then
+
+                local before = exports.rps_lib:GetItemCount(source, item) or 0
+                exports.rps_lib:AddItem(source, s.name, take, s.metadata)
+                local received = math.max(0, math.min(take, (exports.rps_lib:GetItemCount(source, item) or 0) - before))
+
+                moved = moved + received
+                if received < take then
+                    exports.rps_lib:AddStashItem(stashId, s.name, take - received, s.metadata, s.slot)   -- rollback
+                    break   -- player is full
                 end
             end
         end
-
-    elseif inv == 'tgiann-inventory' then
-        local tg = exports['tgiann-inventory']
-        ensureRegistered(source, inv, stashId, Config.Lockers.Groups[group])
-        for _, slot in pairs(tg:GetSlotsWithItem(stashId, item) or {}) do
-            if moved >= wanted then break end
-            local take = math.min(slot.amount or slot.count or 0, wanted - moved)
-            local meta = slot.info or slot.metadata
-            if take > 0 and tg:CanCarryItem(source, item, take) then
-                if tg:RemoveItem(stashId, item, take, slot.slot) then
-                    tg:AddItem(source, item, take, nil, meta)
-                    moved = moved + take
-                end
-            end
-        end
-
-    elseif not warnedUnsupported then
-        warnedUnsupported = true
-        print(('^3[rps_prompt_exstras]^7 armory loadout needs ox_inventory or tgiann-inventory (current: %s)'):format(inv))
     end
 
     return moved

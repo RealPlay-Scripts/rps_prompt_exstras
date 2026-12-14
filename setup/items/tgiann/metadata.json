@@ -1,0 +1,36 @@
+{
+  "records": {
+    "mri_scan": {
+      "fields": [
+        {
+          "metadata": "patient",
+          "value": {
+            "en": "Patient:",
+            "tr": "Hasta:"
+          }
+        },
+        {
+          "metadata": "mriId",
+          "value": {
+            "en": "Scan ID:",
+            "tr": "Tarama No:"
+          }
+        }
+      ],
+      "item": "mri_scan"
+    },
+    "mugshot_photo": {
+      "fields": [
+        {
+          "metadata": "suspect",
+          "value": {
+            "en": "Suspect:",
+            "tr": "Şüpheli:"
+          }
+        }
+      ],
+      "item": "mugshot_photo"
+    }
+  },
+  "version": 1
+}
