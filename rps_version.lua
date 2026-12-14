@@ -1,7 +1,7 @@
 -- RealPlay Scripts - automatic version check (server side).
 -- Compares this resource's fxmanifest `version` with the latest release
--- (https://rpschat.opslabsystems.cloud/versions) and prints one line on start,
--- or an UPDATE AVAILABLE banner when a newer version is out. Safe to delete.
+-- (https://rpschat.opslabsystems.cloud/versions) and prints a banner on start:
+-- green UP TO DATE, or cyan UPDATE AVAILABLE when a newer version is out. Safe to delete.
 -- Uses fxmanifest `rps_repo` if the folder was renamed.
 -- Preview the banner: `set rps_version_preview true` in the console, then restart the resource.
 
@@ -52,36 +52,43 @@ local function daysAgo(iso)
     return n .. ' days ago'
 end
 
-local function banner(res, current, data)
+local function banner(res, current, data, outdated)
     local out = {}
-    for _, u in ipairs({ data.changelog_url or '', data.download or '' }) do
-        if #u + 13 > W then W = #u + 13 end
+    local C = outdated and '^5' or '^2' -- frame colour: cyan = update, green = up to date
+    local w = W
+    for _, u in ipairs({ data.changelog_url or '', outdated and data.download or '' }) do
+        if #u + 13 > w then w = #u + 13 end
     end
-    local function row(s) out[#out + 1] = '^5║^0 ' .. s .. string.rep(' ', W - 1 - vlen(s)) .. '^5║^0' end
+    local function row(s) out[#out + 1] = C .. '║^0 ' .. s .. string.rep(' ', w - 1 - vlen(s)) .. C .. '║^0' end
     local function field(label, value, colour)
         local pad = string.rep(' ', 11 - #label)
-        local chunks = wrap(value, W - 13)
-        for i, c in ipairs(chunks) do
+        for i, c in ipairs(wrap(value, w - 13)) do
             row((i == 1 and ('^7' .. label .. pad) or string.rep(' ', 11)) .. (colour or '^7') .. c .. '^0')
         end
     end
-    local title = 'REALPLAY SCRIPTS • UPDATE AVAILABLE'
+    local title = 'REALPLAY SCRIPTS • ' .. (outdated and 'UPDATE AVAILABLE' or 'UP TO DATE')
     local tl = #title - 2 -- the bullet is 3 bytes, 1 column
-    local left = math.floor((W - tl) / 2)
-    out[#out + 1] = '^5╔' .. string.rep('═', W) .. '╗^0'
-    out[#out + 1] = '^5║' .. string.rep(' ', left) .. '^5' .. title .. string.rep(' ', W - left - tl) .. '^5║^0'
-    out[#out + 1] = '^5╠' .. string.rep('═', W) .. '╣^0'
+    local left = math.floor((w - tl) / 2)
+    out[#out + 1] = C .. '╔' .. string.rep('═', w) .. '╗^0'
+    out[#out + 1] = C .. '║' .. string.rep(' ', left) .. C .. title .. string.rep(' ', w - left - tl) .. C .. '║^0'
+    out[#out + 1] = C .. '╠' .. string.rep('═', w) .. '╣^0'
     row('')
-    field('Resource:', res, '^5')
-    field('Current:', clean(current), '^1')
+    field('Resource:', res, C)
     local ago = daysAgo(data.released)
-    row('^7Latest:    ^2' .. clean(data.version) .. '^0' .. (ago and ('   ^7(Released ^3' .. ago .. '^7)^0') or ''))
+    local rel = ago and ('   ^7(Released ^3' .. ago .. '^7)^0') or ''
+    if outdated then
+        field('Current:', clean(current), '^1')
+        row('^7Latest:    ^2' .. clean(data.version) .. '^0' .. rel)
+        row('')
+        if data.notes and data.notes ~= '' then field('Notes:', data.notes, '^7') end
+        if data.changelog_url then field('Changelog:', data.changelog_url, '^3') end
+        if data.download then field('Download:', data.download, '^3') end
+    else
+        row('^7Version:   ^2' .. clean(current) .. '^0' .. rel)
+        if data.changelog_url then field('Changelog:', data.changelog_url, '^3') end
+    end
     row('')
-    if data.notes and data.notes ~= '' then field('Notes:', data.notes, '^7') end
-    if data.changelog_url then field('Changelog:', data.changelog_url, '^3') end
-    if data.download then field('Download:', data.download, '^3') end
-    row('')
-    out[#out + 1] = '^5╚' .. string.rep('═', W) .. '╝^0'
+    out[#out + 1] = C .. '╚' .. string.rep('═', w) .. '╝^0'
     print('\n' .. table.concat(out, '\n'))
 end
 
@@ -96,13 +103,10 @@ CreateThread(function()
         end
         local ok, data = pcall(json.decode, body)
         if not ok or type(data) ~= 'table' or not data.version then return end
-        if newer(data.version, current) then
-            banner(res, current, data)
-        elseif GetConvar('rps_version_preview', 'false') == 'true' then
-            -- preview: `set rps_version_preview true` then restart the resource
-            banner(res, '0.0.0 (preview)', data)
-        else
-            print(('^2[%s]^0 v%s - up to date'):format(res, clean(current)))
+        if GetConvar('rps_version_preview', 'false') == 'true' then
+            -- preview the update banner: `set rps_version_preview true` then restart the resource
+            return banner(res, '0.0.0 (preview)', data, true)
         end
+        banner(res, current, data, newer(data.version, current))
     end, 'GET', '', { ['User-Agent'] = 'rps-version-check' })
 end)
