@@ -1,7 +1,8 @@
 -- RealPlay Scripts - automatic version check (server side).
 -- Compares this resource's fxmanifest `version` with the latest release
 -- (https://rpschat.opslabsystems.cloud/versions) and prints a banner on start:
--- green UP TO DATE, or cyan UPDATE AVAILABLE when a newer version is out. Safe to delete.
+-- green UP TO DATE, cyan UPDATE AVAILABLE when a newer release is out, or yellow
+-- NOT RELEASED YET when this copy is newer than the latest release on GitHub. Safe to delete.
 -- Uses fxmanifest `rps_repo` if the folder was renamed.
 -- Preview the banner: `set rps_version_preview true` in the console, then restart the resource.
 
@@ -52,11 +53,13 @@ local function daysAgo(iso)
     return n .. ' days ago'
 end
 
-local function banner(res, current, data, outdated)
+-- state: 'update' (GitHub has a newer release), 'ok' (same as the latest release),
+--        'ahead' (this copy is newer than the latest release on GitHub = not released yet)
+local function banner(res, current, data, state)
     local out = {}
-    local C = outdated and '^5' or '^2' -- frame colour: cyan = update, green = up to date
+    local C = ({ update = '^5', ok = '^2', ahead = '^3' })[state] -- cyan / green / yellow frame
     local w = W
-    for _, u in ipairs({ data.changelog_url or '', outdated and data.download or '' }) do
+    for _, u in ipairs({ data.changelog_url or '', state == 'update' and data.download or '' }) do
         if #u + 13 > w then w = #u + 13 end
     end
     local function row(s) out[#out + 1] = C .. '║^0 ' .. s .. string.rep(' ', w - 1 - vlen(s)) .. C .. '║^0' end
@@ -66,7 +69,7 @@ local function banner(res, current, data, outdated)
             row((i == 1 and ('^7' .. label .. pad) or string.rep(' ', 11)) .. (colour or '^7') .. c .. '^0')
         end
     end
-    local title = 'REALPLAY SCRIPTS • ' .. (outdated and 'UPDATE AVAILABLE' or 'UP TO DATE')
+    local title = 'REALPLAY SCRIPTS • ' .. ({ update = 'UPDATE AVAILABLE', ok = 'UP TO DATE', ahead = 'NOT RELEASED YET' })[state]
     local tl = #title - 2 -- the bullet is 3 bytes, 1 column
     local left = math.floor((w - tl) / 2)
     out[#out + 1] = C .. '╔' .. string.rep('═', w) .. '╗^0'
@@ -76,15 +79,19 @@ local function banner(res, current, data, outdated)
     field('Resource:', res, C)
     local ago = daysAgo(data.released)
     local rel = ago and ('   ^7(Released ^3' .. ago .. '^7)^0') or ''
-    if outdated then
-        field('Current:', clean(current), '^1')
-        row('^7Latest:    ^2' .. clean(data.version) .. '^0' .. rel)
+    local curColour = ({ update = '^1', ok = '^2', ahead = '^3' })[state]
+    field('Installed:', clean(current), curColour)
+    row('^7Latest:    ^2' .. clean(data.version) .. '^0' .. rel)
+    if state == 'update' then
         row('')
         if data.notes and data.notes ~= '' then field('Notes:', data.notes, '^7') end
         if data.changelog_url then field('Changelog:', data.changelog_url, '^3') end
         if data.download then field('Download:', data.download, '^3') end
+    elseif state == 'ahead' then
+        row('')
+        field('Notes:', 'This copy is newer than the latest release on GitHub. Push it to release v' .. clean(current) .. '.', '^7')
+        if data.changelog_url then field('Changelog:', data.changelog_url, '^3') end
     else
-        row('^7Version:   ^2' .. clean(current) .. '^0' .. rel)
         if data.changelog_url then field('Changelog:', data.changelog_url, '^3') end
     end
     row('')
@@ -105,8 +112,9 @@ CreateThread(function()
         if not ok or type(data) ~= 'table' or not data.version then return end
         if GetConvar('rps_version_preview', 'false') == 'true' then
             -- preview the update banner: `set rps_version_preview true` then restart the resource
-            return banner(res, '0.0.0 (preview)', data, true)
+            return banner(res, '0.0.0 (preview)', data, 'update')
         end
-        banner(res, current, data, newer(data.version, current))
+        local state = newer(data.version, current) and 'update' or (newer(current, data.version) and 'ahead' or 'ok')
+        banner(res, current, data, state)
     end, 'GET', '', { ['User-Agent'] = 'rps-version-check' })
 end)
